@@ -1,0 +1,2 @@
+- Before changing any file, propose a plan listing the files you will touch and wait for my approval.
+- After every change, run npm run lint, npm run typecheck and npm test and show the output.
