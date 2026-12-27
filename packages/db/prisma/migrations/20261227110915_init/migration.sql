@@ -15,7 +15,7 @@ CREATE TYPE "AlertDeliveryStatus" AS ENUM ('SENT', 'FAILED');
 
 -- CreateTable
 CREATE TABLE "users" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "email" TEXT NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE "users" (
 
 -- CreateTable
 CREATE TABLE "refresh_tokens" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "user_id" UUID NOT NULL,
@@ -40,7 +40,7 @@ CREATE TABLE "refresh_tokens" (
 
 -- CreateTable
 CREATE TABLE "projects" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "user_id" UUID NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE "projects" (
 
 -- CreateTable
 CREATE TABLE "monitors" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "project_id" UUID NOT NULL,
@@ -77,7 +77,7 @@ CREATE TABLE "monitors" (
 
 -- CreateTable
 CREATE TABLE "contracts" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "monitor_id" UUID NOT NULL,
     "version" INTEGER NOT NULL,
@@ -89,7 +89,7 @@ CREATE TABLE "contracts" (
 
 -- CreateTable
 CREATE TABLE "check_results" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "monitor_id" UUID NOT NULL,
     "contract_id" UUID NOT NULL,
@@ -107,13 +107,13 @@ CREATE TABLE "check_results" (
 
 -- CreateTable
 CREATE TABLE "incidents" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "monitor_id" UUID NOT NULL,
     "opened_at" TIMESTAMPTZ(3) NOT NULL,
     "resolved_at" TIMESTAMPTZ(3),
-    "first_result_id" UUID NOT NULL,
+    "first_result_id" UUID,
     "summary" TEXT NOT NULL,
 
     CONSTRAINT "incidents_pkey" PRIMARY KEY ("id")
@@ -121,7 +121,7 @@ CREATE TABLE "incidents" (
 
 -- CreateTable
 CREATE TABLE "alert_channels" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "project_id" UUID NOT NULL,
@@ -134,7 +134,7 @@ CREATE TABLE "alert_channels" (
 
 -- CreateTable
 CREATE TABLE "alert_deliveries" (
-    "id" UUID NOT NULL,
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
     "incident_id" UUID NOT NULL,
@@ -151,7 +151,10 @@ CREATE TABLE "alert_deliveries" (
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
 -- CreateIndex
-CREATE INDEX "projects_user_id_idx" ON "projects"("user_id");
+CREATE INDEX "refresh_tokens_user_id_idx" ON "refresh_tokens"("user_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "refresh_tokens_token_hash_key" ON "refresh_tokens"("token_hash");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "projects_user_id_name_key" ON "projects"("user_id", "name");
@@ -163,22 +166,13 @@ CREATE UNIQUE INDEX "monitors_active_contract_id_key" ON "monitors"("active_cont
 CREATE INDEX "monitors_project_id_idx" ON "monitors"("project_id");
 
 -- CreateIndex
-CREATE INDEX "contracts_monitor_id_idx" ON "contracts"("monitor_id");
-
--- CreateIndex
 CREATE UNIQUE INDEX "contracts_monitor_id_version_key" ON "contracts"("monitor_id", "version");
-
--- CreateIndex
-CREATE INDEX "check_results_monitor_id_scheduled_at_idx" ON "check_results"("monitor_id", "scheduled_at" DESC);
 
 -- CreateIndex
 CREATE UNIQUE INDEX "check_results_monitor_id_scheduled_at_key" ON "check_results"("monitor_id", "scheduled_at");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "incidents_first_result_id_key" ON "incidents"("first_result_id");
-
--- CreateIndex
-CREATE INDEX "incidents_monitor_id_idx" ON "incidents"("monitor_id");
 
 -- CreateIndex
 CREATE INDEX "incidents_monitor_id_opened_at_idx" ON "incidents"("monitor_id", "opened_at" DESC);
@@ -217,7 +211,7 @@ ALTER TABLE "check_results" ADD CONSTRAINT "check_results_contract_id_fkey" FORE
 ALTER TABLE "incidents" ADD CONSTRAINT "incidents_monitor_id_fkey" FOREIGN KEY ("monitor_id") REFERENCES "monitors"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "incidents" ADD CONSTRAINT "incidents_first_result_id_fkey" FOREIGN KEY ("first_result_id") REFERENCES "check_results"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "incidents" ADD CONSTRAINT "incidents_first_result_id_fkey" FOREIGN KEY ("first_result_id") REFERENCES "check_results"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "alert_channels" ADD CONSTRAINT "alert_channels_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;

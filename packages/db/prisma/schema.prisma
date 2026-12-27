@@ -35,7 +35,7 @@ enum AlertDeliveryStatus {
 }
 
 model User {
-  id            String         @id @default(uuid()) @db.Uuid
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   email         String         @unique @db.Text
@@ -48,7 +48,7 @@ model User {
 }
 
 model RefreshToken {
-  id        String    @id @default(uuid()) @db.Uuid
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   userId    String    @map("user_id") @db.Uuid
@@ -57,11 +57,13 @@ model RefreshToken {
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([tokenHash])
+  @@index([userId])
   @@map("refresh_tokens")
 }
 
 model Project {
-  id        String    @id @default(uuid()) @db.Uuid
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   userId    String    @map("user_id") @db.Uuid
@@ -71,12 +73,11 @@ model Project {
   channels  AlertChannel[]
 
   @@unique([userId, name])
-  @@index([userId])
   @@map("projects")
 }
 
 model Monitor {
-  id                   String        @id @default(uuid()) @db.Uuid
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   projectId            String        @map("project_id") @db.Uuid
@@ -107,7 +108,7 @@ model Monitor {
 }
 
 model Contract {
-  id             String        @id @default(uuid()) @db.Uuid
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   monitorId      String        @map("monitor_id") @db.Uuid
   version        Int
@@ -118,12 +119,11 @@ model Contract {
   checkResults   CheckResult[]
 
   @@unique([monitorId, version])
-  @@index([monitorId])
   @@map("contracts")
 }
 
 model CheckResult {
-  id              String    @id @default(uuid()) @db.Uuid
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   monitorId       String    @map("monitor_id") @db.Uuid
   contractId      String    @map("contract_id") @db.Uuid
@@ -140,30 +140,28 @@ model CheckResult {
   firstIncident   Incident? @relation("IncidentFirstResult")
 
   @@unique([monitorId, scheduledAt])
-  @@index([monitorId, scheduledAt(sort: Desc)])
   @@map("check_results")
 }
 
 model Incident {
-  id            String      @id @default(uuid()) @db.Uuid
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   monitorId     String      @map("monitor_id") @db.Uuid
   openedAt      DateTime    @map("opened_at") @db.Timestamptz(3)
   resolvedAt    DateTime?   @map("resolved_at") @db.Timestamptz(3)
-  firstResultId String      @unique @map("first_result_id") @db.Uuid
+  firstResultId String?     @unique @map("first_result_id") @db.Uuid
   summary       String      @db.Text
   monitor       Monitor     @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  firstResult   CheckResult @relation("IncidentFirstResult", fields: [firstResultId], references: [id], onDelete: Cascade)
+  firstResult   CheckResult? @relation("IncidentFirstResult", fields: [firstResultId], references: [id], onDelete: SetNull)
   deliveries    AlertDelivery[]
 
-  @@index([monitorId])
   @@index([monitorId, openedAt(sort: Desc)])
   @@map("incidents")
 }
 
 model AlertChannel {
-  id              String             @id @default(uuid()) @db.Uuid
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
   projectId       String             @map("project_id") @db.Uuid
@@ -178,7 +176,7 @@ model AlertChannel {
 }
 
 model AlertDelivery {
-  id         String              @id @default(uuid()) @db.Uuid
+  id         String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   incidentId String              @map("incident_id") @db.Uuid
