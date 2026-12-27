@@ -1,1 +1,1 @@
-
+Read AGENTS.md. Set up this repository as an npm workspaces monorepo with apps/api, apps/worker, apps/web, apps/mock-target, packages/shared and packages/core. Use TypeScript in strict mode, ESLint, Prettier and Vitest. Add root scripts: lint, typecheck, test, dev. Add a docker-compose.yml with PostgreSQL 16, Redis 7 and Mailpit. Add .env.example and a .gitignore that excludes .env. Propose the file list first and wait for my approval. When done, run lint, typecheck and test and show me the output.

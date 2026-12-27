@@ -6,6 +6,7 @@
     { "path": "./apps/web" },
     { "path": "./apps/mock-target" },
     { "path": "./packages/shared" },
-    { "path": "./packages/core" }
+    { "path": "./packages/core" },
+    { "path": "./packages/db" }
   ]
 }
