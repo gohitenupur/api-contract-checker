@@ -29,7 +29,7 @@ describe("database seed", () => {
   beforeAll(async () => {
     process.env.SEED_DEMO_PASSWORD ??= "test-demo-password";
     applyTestMigrations();
-    ({ prisma } = await import("./index.js"));
+    ({ prisma } = await import("@api/db"));
     ({ seed, DEMO_EMAIL: demoEmail, DEMO_PROJECT_NAME: demoProjectName } = await import(
       "../prisma/seed.js"
     ));

@@ -26,7 +26,7 @@ function applyTestMigrations(): void {
 describe("check result retention", () => {
   beforeAll(async () => {
     applyTestMigrations();
-    ({ prisma } = await import("./index.js"));
+    ({ prisma } = await import("@api/db"));
   });
 
   it("keeps an incident and clears first_result_id when its result is deleted", async () => {
