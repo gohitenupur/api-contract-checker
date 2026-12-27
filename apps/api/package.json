@@ -1,0 +1,13 @@
+{
+  "name": "@api/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@api/core": "0.1.0",
+    "@api/shared": "0.1.0"
+  }
+}
