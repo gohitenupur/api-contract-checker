@@ -7,6 +7,7 @@
     "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
+    "@api/db": "0.1.0",
     "@api/core": "0.1.0",
     "@api/shared": "0.1.0"
   }
