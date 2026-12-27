@@ -142,6 +142,16 @@ describe("validateResponse", () => {
     }));
   });
 
+  it("describes a null value without an article", () => {
+    const result = validateResponse(input('{"netPay":null}'), {
+      ...contract,
+      jsonSchema: { type: "object", properties: { netPay: { type: "number" } } }
+    });
+    expect(result.violations).toContainEqual(expect.objectContaining({
+      code: "TYPE_MISMATCH", path: "/netPay", message: "Field netPay should be a number but was null"
+    }));
+  });
+
   it("identifies the location of a missing field in an array", () => {
     const result = validateResponse(input('{"items":[{"price":1},{"price":2},{"price":3},{}]}'), {
       ...contract,

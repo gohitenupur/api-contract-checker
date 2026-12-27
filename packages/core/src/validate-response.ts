@@ -175,7 +175,7 @@ function mapSchemaError(error: ErrorObject, body: unknown): Violation {
       path: error.instancePath,
       expected,
       actual,
-      message: `${name === undefined ? "Response body" : `Field ${name}`} should be ${indefiniteArticle(expected)} ${expected} but was ${indefiniteArticle(actual)} ${actual}`
+      message: `${name === undefined ? "Response body" : `Field ${name}`} should be ${indefiniteArticle(expected)} ${expected} but was ${actual === "null" ? "null" : `${indefiniteArticle(actual)} ${actual}`}`
     };
   }
 
