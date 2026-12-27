@@ -1,6 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 
@@ -9,26 +6,9 @@ let seed: (client: PrismaClient) => Promise<void>;
 let demoEmail: string;
 let demoProjectName: string;
 
-function applyTestMigrations(): void {
-  const databaseUrl = process.env.DATABASE_URL_TEST;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL_TEST must be set for database tests");
-  }
-
-  process.env.DATABASE_URL = databaseUrl;
-  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-  const prismaCli = fileURLToPath(new URL("../../../node_modules/prisma/build/index.js", import.meta.url));
-  execFileSync(
-    process.execPath,
-    [prismaCli, "migrate", "deploy", "--schema", "packages/db/prisma/schema.prisma"],
-    { cwd: repoRoot, env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: "inherit" }
-  );
-}
-
 describe("database seed", () => {
   beforeAll(async () => {
     process.env.SEED_DEMO_PASSWORD ??= "test-demo-password";
-    applyTestMigrations();
     ({ prisma } = await import("@api/db"));
     ({ seed, DEMO_EMAIL: demoEmail, DEMO_PROJECT_NAME: demoProjectName } = await import(
       "../prisma/seed.js"

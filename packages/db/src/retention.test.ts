@@ -1,31 +1,12 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
 
 import type { PrismaClient } from "@prisma/client";
 import { beforeAll, describe, expect, it } from "vitest";
 
 let prisma: PrismaClient;
 
-function applyTestMigrations(): void {
-  const databaseUrl = process.env.DATABASE_URL_TEST;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL_TEST must be set for database tests");
-  }
-
-  process.env.DATABASE_URL = databaseUrl;
-  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-  const prismaCli = fileURLToPath(new URL("../../../node_modules/prisma/build/index.js", import.meta.url));
-  execFileSync(
-    process.execPath,
-    [prismaCli, "migrate", "deploy", "--schema", "packages/db/prisma/schema.prisma"],
-    { cwd: repoRoot, env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: "inherit" }
-  );
-}
-
 describe("check result retention", () => {
   beforeAll(async () => {
-    applyTestMigrations();
     ({ prisma } = await import("@api/db"));
   });
 
