@@ -104,6 +104,59 @@ describe("validateResponse", () => {
     });
   });
 
+  it.each([
+    ["missing expectedStatus", { maxResponseMs: 100, jsonSchema: {} }],
+    ["non-numeric expectedStatus", { ...contract, expectedStatus: "200" }],
+    ["non-object jsonSchema", { ...contract, jsonSchema: "object" }]
+  ])("reports an invalid contract before checking status: %s", (_description, invalidContract) => {
+    const result = validateResponse(input("{}"), invalidContract as unknown as Contract);
+
+    expect(result).toEqual({
+      passed: false,
+      totalViolations: 1,
+      violations: [expect.objectContaining({ code: "SCHEMA_OTHER", message: "The contract is invalid" })]
+    });
+  });
+
+  it("reports an invalid compiled contract before checking status or parsing", () => {
+    const compiled = compileContract({ ...contract, expectedStatus: "200" } as unknown as Contract);
+    const result = validateResponse(input("not json"), compiled);
+    expect(result.violations).toEqual([
+      expect.objectContaining({ code: "SCHEMA_OTHER", message: "The contract is invalid" })
+    ]);
+    expect(result.totalViolations).toBe(1);
+  });
+
+  it("describes field and root type mismatches in plain language", () => {
+    const field = validateResponse(input('{"netPay":"12"}'), {
+      ...contract,
+      jsonSchema: { type: "object", properties: { netPay: { type: "number" } } }
+    });
+    expect(field.violations).toContainEqual(expect.objectContaining({
+      code: "TYPE_MISMATCH", path: "/netPay", message: "Field netPay should be a number but was a string"
+    }));
+
+    const root = validateResponse(input("[]"), { ...contract, jsonSchema: { type: "object" } });
+    expect(root.violations).toContainEqual(expect.objectContaining({
+      code: "TYPE_MISMATCH", path: "", message: "Response body should be an object but was an array"
+    }));
+  });
+
+  it("identifies the location of a missing field in an array", () => {
+    const result = validateResponse(input('{"items":[{"price":1},{"price":2},{"price":3},{}]}'), {
+      ...contract,
+      jsonSchema: {
+        type: "object",
+        properties: {
+          items: { type: "array", items: { type: "object", required: ["price"] } }
+        }
+      }
+    });
+    expect(result.violations).toContainEqual(expect.objectContaining({
+      code: "MISSING_FIELD", path: "/items/3/price", message: "Required field price is missing in items[3]"
+    }));
+  });
+
   it("accepts a reusable compiled contract", () => {
     const compiled = compileContract(contract);
     const result = validateResponse(input(JSON.stringify({ pfAmount: 12, details: { name: "Ada" } })), compiled);

@@ -63,7 +63,9 @@ export function compileContract(contract: Contract): CompiledContract {
       typeof contract !== "object" ||
       contract === null ||
       typeof contract.expectedStatus !== "number" ||
+      !Number.isFinite(contract.expectedStatus) ||
       typeof contract.maxResponseMs !== "number" ||
+      !Number.isFinite(contract.maxResponseMs) ||
       typeof contract.jsonSchema !== "object" ||
       contract.jsonSchema === null ||
       Array.isArray(contract.jsonSchema)
@@ -123,6 +125,33 @@ function atJsonPointer(value: unknown, pointer: string): unknown {
   return current;
 }
 
+function pointerSegments(pointer: string): string[] {
+  return pointer === "" ? [] : pointer.slice(1).split("/").map((segment) =>
+    segment.replaceAll("~1", "/").replaceAll("~0", "~")
+  );
+}
+
+function describeLocation(body: unknown, pointer: string): string {
+  let current = body;
+  let location = "";
+  for (const segment of pointerSegments(pointer)) {
+    if (Array.isArray(current)) {
+      location += `[${segment}]`;
+      current = current[Number(segment)];
+    } else {
+      location += `${location ? "." : ""}${segment}`;
+      current = typeof current === "object" && current !== null
+        ? (current as Record<string, unknown>)[segment]
+        : undefined;
+    }
+  }
+  return location;
+}
+
+function indefiniteArticle(type: string): string {
+  return /^[aeiou]/i.test(type) ? "an" : "a";
+}
+
 function mapSchemaError(error: ErrorObject, body: unknown): Violation {
   if (error.keyword === "required") {
     const missingProperty = String(error.params.missingProperty);
@@ -132,19 +161,21 @@ function mapSchemaError(error: ErrorObject, body: unknown): Violation {
       path,
       expected: "present",
       actual: "missing",
-      message: `Required field ${missingProperty} is missing`
+      message: `Required field ${missingProperty} is missing${error.instancePath ? ` in ${describeLocation(body, error.instancePath)}` : ""}`
     };
   }
 
   if (error.keyword === "type") {
     const value = atJsonPointer(body, error.instancePath);
     const expected = String(error.params.type);
+    const actual = actualType(value);
+    const name = pointerSegments(error.instancePath).at(-1);
     return {
       code: VIOLATION_CODES.TYPE_MISMATCH,
       path: error.instancePath,
       expected,
-      actual: actualType(value),
-      message: `Expected ${error.instancePath || "response body"} to be ${expected}`
+      actual,
+      message: `${name === undefined ? "Response body" : `Field ${name}`} should be ${indefiniteArticle(expected)} ${expected} but was ${indefiniteArticle(actual)} ${actual}`
     };
   }
 
@@ -170,16 +201,21 @@ export function validateResponse(
   contractOrValidator: Contract | CompiledContract
 ): ValidationResult {
   try {
-    if (input.statusCode !== (isCompiledContract(contractOrValidator) ? contractOrValidator.expectedStatus : contractOrValidator.expectedStatus)) {
+    const compiled = isCompiledContract(contractOrValidator)
+      ? contractOrValidator
+      : compileContract(contractOrValidator);
+    if (compiled.compilationError || !Number.isFinite(compiled.expectedStatus) || !Number.isFinite(compiled.maxResponseMs)) {
+      return capResult([schemaOther("The contract is invalid")]);
+    }
+
+    if (input.statusCode !== compiled.expectedStatus) {
       return capResult([
         {
           code: VIOLATION_CODES.STATUS_MISMATCH,
           path: "",
-          expected: isCompiledContract(contractOrValidator)
-            ? contractOrValidator.expectedStatus
-            : contractOrValidator.expectedStatus,
+          expected: compiled.expectedStatus,
           actual: input.statusCode,
-          message: `Expected status ${isCompiledContract(contractOrValidator) ? contractOrValidator.expectedStatus : contractOrValidator.expectedStatus} but received ${input.statusCode}`
+          message: `Expected status ${compiled.expectedStatus} but received ${input.statusCode}`
         }
       ]);
     }
@@ -189,13 +225,6 @@ export function validateResponse(
       body = JSON.parse(input.bodyText) as unknown;
     } catch {
       return capResult([invalidJson()]);
-    }
-
-    const compiled = isCompiledContract(contractOrValidator)
-      ? contractOrValidator
-      : compileContract(contractOrValidator);
-    if (compiled.compilationError) {
-      return capResult([schemaOther("The contract is invalid")]);
     }
 
     const violations: Violation[] = [];
