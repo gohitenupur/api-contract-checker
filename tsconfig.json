@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "./tests" },
     { "path": "./apps/api" },
     { "path": "./apps/worker" },
     { "path": "./apps/web" },

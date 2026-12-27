@@ -9,5 +9,9 @@
       "development": "./src/index.ts",
       "default": "./dist/index.js"
     }
+  },
+  "dependencies": {
+    "@api/shared": "0.1.0",
+    "ajv": "8.17.1"
   }
 }
