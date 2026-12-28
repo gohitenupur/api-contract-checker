@@ -47,12 +47,16 @@ describe("validateResponse", () => {
         totalViolations: 0
       });
 
-      const wrongType = validateResponse(input(JSON.stringify({ [name]: 42 })), compiled);
-      expect(wrongType.violations).toContainEqual(expect.objectContaining({
-        code: "TYPE_MISMATCH",
-        path: `/${name}`,
-        actual: "number"
-      }));
+      const numeric = validateResponse(input(JSON.stringify({ [name]: 42 })), compiled);
+      if (name === "__proto__") {
+        expect(numeric).toEqual({ passed: true, violations: [], totalViolations: 0 });
+      } else {
+        expect(numeric.violations).toContainEqual(expect.objectContaining({
+          code: "TYPE_MISMATCH",
+          path: `/${name}`,
+          actual: "number"
+        }));
+      }
 
       const missing = validateResponse(input("{}"), compiled);
       expect(missing.passed).toBe(false);

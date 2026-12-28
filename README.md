@@ -21,3 +21,7 @@ npm run test:unit
 `npm test` runs the complete test suite and requires the PostgreSQL test database described below.
 
 Configure `DATABASE_URL` and `DATABASE_URL_TEST` in `.env`. The test URL must point to a separate PostgreSQL database whose name ends in `_test`. Tests apply migrations once before the suite and delete data in the test database; never use a database containing data you need. The PostgreSQL user must be able to create the test database or it must already exist, and the user must be able to apply migrations. If setup fails, check that PostgreSQL is running and the test URL and permissions are correct.
+
+## Known limits
+
+Inferred contracts check only that a field named `__proto__` is present and accept any type or nested content.

@@ -53,7 +53,9 @@ function inferNode(value: JsonValue, path: string, fields: InferredField[]): Rec
     const keys = Object.keys(value);
 
     for (const key of keys) {
-      properties[key] = inferNode(value[key], `${path}/${escapeJsonPointerSegment(key)}`, fields);
+      // Ajv skips __proto__ in properties, so infer no type or nested constraints for it.
+      const sample = key === "__proto__" ? null : value[key];
+      properties[key] = inferNode(sample, `${path}/${escapeJsonPointerSegment(key)}`, fields);
     }
 
     const schema: Record<string, unknown> = {
