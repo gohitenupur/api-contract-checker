@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { compileContract, validateResponse } from "./validate-response.js";
-import type { Contract } from "@api/shared";
+import { inferSchema } from "./infer-schema.js";
+import type { Contract, JsonValue } from "@api/shared";
 
 const contract: Contract = {
   expectedStatus: 200,
@@ -28,6 +29,33 @@ const input = (bodyText: string, responseMs = 50) => ({
 });
 
 describe("validateResponse", () => {
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])(
+    "round-trips an inferred %s field through JSON and validates ownership",
+    (name) => {
+      const sample = JSON.parse(`{"${name}":"value"}`) as JsonValue;
+      const inferred = inferSchema(sample);
+      const jsonSchema = JSON.parse(JSON.stringify(inferred.schema)) as Contract["jsonSchema"];
+      const compiled = compileContract({
+        expectedStatus: 200,
+        maxResponseMs: 100,
+        jsonSchema
+      });
+
+      expect(validateResponse(input(JSON.stringify({ [name]: "value" })), compiled)).toEqual({
+        passed: true,
+        violations: [],
+        totalViolations: 0
+      });
+
+      const missing = validateResponse(input("{}"), compiled);
+      expect(missing.passed).toBe(false);
+      expect(missing.violations).toContainEqual(expect.objectContaining({
+        code: "MISSING_FIELD",
+        path: `/${name}`
+      }));
+    }
+  );
+
   it("reports a status mismatch and stops", () => {
     const result = validateResponse({ ...input("not json"), statusCode: 500 }, contract);
 

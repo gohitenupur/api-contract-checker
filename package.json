@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "dev": "concurrently \"npm run dev --workspace @api/api\" \"npm run dev --workspace @api/worker\" \"npm run dev --workspace @api/web\" \"npm run dev --workspace @api/mock-target\"",
     "db:generate": "npm run db:generate --workspace @api/db",
     "db:migrate": "npm run db:migrate --workspace @api/db",

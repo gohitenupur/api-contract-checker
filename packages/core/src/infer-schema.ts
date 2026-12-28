@@ -49,7 +49,7 @@ function inferNode(value: JsonValue, path: string, fields: InferredField[]): Rec
   }
 
   if (typeof value === "object") {
-    const properties: Record<string, unknown> = {};
+    const properties: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     const keys = Object.keys(value);
 
     for (const key of keys) {

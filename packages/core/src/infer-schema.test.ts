@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { inferSchema } from "./infer-schema.js";
+import type { JsonValue } from "@api/shared";
 
 describe("inferSchema", () => {
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])(
+    "keeps an inherited-looking field named %s",
+    (name) => {
+      const sample = JSON.parse(`{"${name}":"value"}`) as JsonValue;
+      const result = inferSchema(sample);
+
+      expect(Object.prototype.hasOwnProperty.call(result.schema.properties, name)).toBe(true);
+      expect(result.schema.required).toEqual([name]);
+      expect(result.fields).toContainEqual({ path: `/${name}`, type: "string" });
+    }
+  );
+
   it("infers nested objects, required properties, escaped pointers, and numeric values", () => {
     const result = inferSchema({
       pfAmount: 12,
