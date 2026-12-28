@@ -25,3 +25,4 @@ Configure `DATABASE_URL` and `DATABASE_URL_TEST` in `.env`. The test URL must po
 ## Known limits
 
 Inferred contracts check only that a field named `__proto__` is present and accept any type or nested content.
+In hand-written contracts, Ajv does not enforce a type declared for `__proto__` under `properties`.
