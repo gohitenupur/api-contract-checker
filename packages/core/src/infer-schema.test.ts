@@ -1,8 +1,34 @@
 import { describe, expect, it } from "vitest";
 
 import { inferSchema } from "./infer-schema.js";
+import type { JsonValue } from "@api/shared";
 
 describe("inferSchema", () => {
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty"])(
+    "keeps an inherited-looking field named %s",
+    (name) => {
+      const sample = JSON.parse(`{"${name}":"value"}`) as JsonValue;
+      const result = inferSchema(sample);
+
+      expect(Object.prototype.hasOwnProperty.call(result.schema.properties, name)).toBe(true);
+      expect(result.schema.required).toEqual([name]);
+      expect(result.fields).toContainEqual({ path: `/${name}`, type: "string" });
+    }
+  );
+
+  it.each([
+    { kind: "string", value: "value" },
+    { kind: "object", value: { nested: true } },
+    { kind: "array", value: [{ nested: true }] }
+  ])("requires __proto__ without inferring a type or children from a $kind sample", ({ value }) => {
+    const result = inferSchema({ ["__proto__"]: value });
+
+    expect(Object.prototype.hasOwnProperty.call(result.schema.properties, "__proto__")).toBe(true);
+    expect(result.schema.properties).toEqual({ ["__proto__"]: {} });
+    expect(result.schema.required).toEqual(["__proto__"]);
+    expect(result.fields).toStrictEqual([{ path: "", type: "object" }, { path: "/__proto__" }]);
+  });
+
   it("infers nested objects, required properties, escaped pointers, and numeric values", () => {
     const result = inferSchema({
       pfAmount: 12,

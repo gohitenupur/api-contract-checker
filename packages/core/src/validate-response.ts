@@ -10,6 +10,7 @@ import {
 } from "@api/shared";
 
 const MAX_VIOLATIONS = 50;
+const PROTO_PROPERTY_PATTERN = "^(?:__proto__)$";
 
 export interface CompiledContract {
   readonly expectedStatus: number;
@@ -47,9 +48,45 @@ function invalidJson(): Violation {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeSchemaForAjv(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(normalizeSchemaForAjv);
+  }
+
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  const normalized: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const [key, nestedValue] of Object.entries(value)) {
+    normalized[key] = normalizeSchemaForAjv(nestedValue);
+  }
+
+  const properties = normalized.properties;
+  if (isRecord(properties) && Object.prototype.hasOwnProperty.call(properties, "__proto__")) {
+    const protoSchema = properties["__proto__"];
+    delete properties["__proto__"];
+
+    const patternProperties = isRecord(normalized.patternProperties)
+      ? normalized.patternProperties
+      : (Object.create(null) as Record<string, unknown>);
+    const existingPatternSchema = patternProperties[PROTO_PROPERTY_PATTERN];
+    patternProperties[PROTO_PROPERTY_PATTERN] = existingPatternSchema === undefined
+      ? protoSchema
+      : { allOf: [existingPatternSchema, protoSchema] };
+    normalized.patternProperties = patternProperties;
+  }
+
+  return normalized;
+}
+
 function compileSchema(jsonSchema: JsonSchema): ValidateFunction {
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  return ajv.compile(jsonSchema);
+  const ajv = new Ajv2020({ allErrors: true, ownProperties: true, strict: false });
+  return ajv.compile(normalizeSchemaForAjv(jsonSchema) as JsonSchema);
 }
 
 export function compileContract(contract: Contract): CompiledContract {
@@ -114,9 +151,10 @@ function atJsonPointer(value: unknown, pointer: string): unknown {
   let current = value;
   for (const segment of pointer.slice(1).split("/")) {
     const key = segment.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (Array.isArray(current)) {
-      current = current[Number(key)];
-    } else if (typeof current === "object" && current !== null) {
+    if (typeof current === "object" && current !== null) {
+      if (!Object.prototype.hasOwnProperty.call(current, key)) {
+        return undefined;
+      }
       current = (current as Record<string, unknown>)[key];
     } else {
       return undefined;
@@ -137,10 +175,12 @@ function describeLocation(body: unknown, pointer: string): string {
   for (const segment of pointerSegments(pointer)) {
     if (Array.isArray(current)) {
       location += `[${segment}]`;
-      current = current[Number(segment)];
+      current = Object.prototype.hasOwnProperty.call(current, segment)
+        ? current[Number(segment)]
+        : undefined;
     } else {
       location += `${location ? "." : ""}${segment}`;
-      current = typeof current === "object" && current !== null
+      current = typeof current === "object" && current !== null && Object.prototype.hasOwnProperty.call(current, segment)
         ? (current as Record<string, unknown>)[segment]
         : undefined;
     }
