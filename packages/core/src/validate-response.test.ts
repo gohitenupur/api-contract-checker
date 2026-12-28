@@ -67,6 +67,55 @@ describe("validateResponse", () => {
     }
   );
 
+  it.each([
+    { keyword: "const", jsonSchema: { const: { id: 1 } } },
+    { keyword: "enum", jsonSchema: { enum: [{ id: 1 }, { id: 2 }] } }
+  ])("compares object values by content for $keyword", ({ keyword, jsonSchema }) => {
+    const compiled = compileContract({ ...contract, jsonSchema });
+
+    expect(validateResponse(input('{"id":1}'), compiled).passed).toBe(true);
+    expect(validateResponse(input('{"id":3}'), compiled)).toMatchObject({
+      passed: false,
+      violations: [{ code: "SCHEMA_OTHER", expected: keyword, path: "" }]
+    });
+  });
+
+  it("resolves a local $ref to a schema in $defs", () => {
+    const compiled = compileContract({
+      ...contract,
+      jsonSchema: {
+        $defs: { amount: { type: "number" } },
+        type: "object",
+        properties: { price: { $ref: "#/$defs/amount" } }
+      }
+    });
+
+    expect(validateResponse(input('{"price":12}'), compiled).passed).toBe(true);
+    expect(validateResponse(input('{"price":"12"}'), compiled)).toMatchObject({
+      passed: false,
+      violations: [{ code: "TYPE_MISMATCH", path: "/price" }]
+    });
+  });
+
+  it("preserves __proto__ as a reference target for another property", () => {
+    const compiled = compileContract({
+      ...contract,
+      jsonSchema: {
+        type: "object",
+        properties: {
+          ["__proto__"]: { type: "string" },
+          alias: { $ref: "#/properties/__proto__" }
+        }
+      }
+    });
+
+    expect(validateResponse(input('{"alias":"valid"}'), compiled).passed).toBe(true);
+    expect(validateResponse(input('{"alias":42}'), compiled)).toMatchObject({
+      passed: false,
+      violations: [{ code: "TYPE_MISMATCH", path: "/alias" }]
+    });
+  });
+
   it("reports a status mismatch and stops", () => {
     const result = validateResponse({ ...input("not json"), statusCode: 500 }, contract);
 
