@@ -10,6 +10,7 @@ import {
 } from "@api/shared";
 
 const MAX_VIOLATIONS = 50;
+const PROTO_PROPERTY_PATTERN = "^(?:__proto__)$";
 
 export interface CompiledContract {
   readonly expectedStatus: number;
@@ -47,9 +48,45 @@ function invalidJson(): Violation {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeSchemaForAjv(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(normalizeSchemaForAjv);
+  }
+
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  const normalized: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const [key, nestedValue] of Object.entries(value)) {
+    normalized[key] = normalizeSchemaForAjv(nestedValue);
+  }
+
+  const properties = normalized.properties;
+  if (isRecord(properties) && Object.prototype.hasOwnProperty.call(properties, "__proto__")) {
+    const protoSchema = properties["__proto__"];
+    delete properties["__proto__"];
+
+    const patternProperties = isRecord(normalized.patternProperties)
+      ? normalized.patternProperties
+      : (Object.create(null) as Record<string, unknown>);
+    const existingPatternSchema = patternProperties[PROTO_PROPERTY_PATTERN];
+    patternProperties[PROTO_PROPERTY_PATTERN] = existingPatternSchema === undefined
+      ? protoSchema
+      : { allOf: [existingPatternSchema, protoSchema] };
+    normalized.patternProperties = patternProperties;
+  }
+
+  return normalized;
+}
+
 function compileSchema(jsonSchema: JsonSchema): ValidateFunction {
   const ajv = new Ajv2020({ allErrors: true, ownProperties: true, strict: false });
-  return ajv.compile(jsonSchema);
+  return ajv.compile(normalizeSchemaForAjv(jsonSchema) as JsonSchema);
 }
 
 export function compileContract(contract: Contract): CompiledContract {
